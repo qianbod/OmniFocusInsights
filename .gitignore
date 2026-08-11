@@ -1,0 +1,6 @@
+.DS_Store
+.build/
+.build.pre-move-cache/
+.swiftpm/
+OmniFocus Insights.app/
+.impeccable/

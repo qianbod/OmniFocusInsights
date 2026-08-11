@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0"><dict>
+  <key>CFBundleExecutable</key><string>OmniFocusInsights</string>
+  <key>CFBundleIdentifier</key><string>com.rylan.omnifocus-insights</string>
+  <key>CFBundleName</key><string>OmniFocus Insights</string>
+  <key>CFBundleDisplayName</key><string>OmniFocus Insights</string>
+  <key>CFBundlePackageType</key><string>APPL</string>
+  <key>CFBundleShortVersionString</key><string>1.5.2</string>
+  <key>CFBundleVersion</key><string>30</string>
+  <key>CFBundleIconFile</key><string>AppIcon.icns</string>
+  <key>LSMinimumSystemVersion</key><string>14.0</string>
+  <key>CFBundleURLTypes</key><array><dict><key>CFBundleURLName</key><string>OmniFocus Insights</string><key>CFBundleURLSchemes</key><array><string>omnifocus-insights</string></array></dict></array>
+  <key>NSAppleEventsUsageDescription</key><string>OmniFocus Insights 需要只读 OmniFocus 数据以生成本地统计图表。</string>
+</dict></plist>

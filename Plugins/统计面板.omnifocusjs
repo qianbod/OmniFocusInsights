@@ -1,0 +1,11 @@
+/*{
+  "type": "action", "targets": ["omnifocus"], "author": "Rylan",
+  "identifier": "com.rylan.omnifocus-insights.open", "version": "1.5.2",
+  "description": "打开 OmniFocus Insights 1.5.2 原生统计窗口。", "label": "统计面板",
+  "shortLabel": "统计面板", "paletteLabel": "统计面板", "image": "chart.bar.xaxis"
+}*/
+(() => {
+  const action = new PlugIn.Action(() => URL.fromString("omnifocus-insights://open").open())
+  action.validate = () => true
+  return action
+})()
