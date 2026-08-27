@@ -6,8 +6,8 @@
   <key>CFBundleName</key><string>OmniFocus Insights</string>
   <key>CFBundleDisplayName</key><string>OmniFocus Insights</string>
   <key>CFBundlePackageType</key><string>APPL</string>
-  <key>CFBundleShortVersionString</key><string>1.5.3</string>
-  <key>CFBundleVersion</key><string>31</string>
+  <key>CFBundleShortVersionString</key><string>1.5.4</string>
+  <key>CFBundleVersion</key><string>32</string>
   <key>CFBundleIconFile</key><string>AppIcon.icns</string>
   <key>LSMinimumSystemVersion</key><string>14.0</string>
   <key>CFBundleURLTypes</key><array><dict><key>CFBundleURLName</key><string>OmniFocus Insights</string><key>CFBundleURLSchemes</key><array><string>omnifocus-insights</string></array></dict></array>

@@ -1,7 +1,7 @@
 /*{
   "type": "action", "targets": ["omnifocus"], "author": "Rylan",
-  "identifier": "com.rylan.omnifocus-insights.open", "version": "1.5.3",
-  "description": "打开 OmniFocus Insights 1.5.3 原生统计窗口，默认显示整体完成趋势。", "label": "统计面板",
+  "identifier": "com.rylan.omnifocus-insights.open", "version": "1.5.4",
+  "description": "打开 OmniFocus Insights 1.5.4 原生统计窗口，默认显示整体多维概览。", "label": "统计面板",
   "shortLabel": "统计面板", "paletteLabel": "统计面板", "image": "chart.bar.xaxis"
 }*/
 (() => {

@@ -27,6 +27,7 @@ struct Snapshot: Codable, Sendable {
 }
 
 struct FrequencyPoint: Identifiable { let date: Date; let label: String; let count: Int; var id: Date { date } }
+struct CountPoint: Identifiable { let label: String; let count: Int; var id: String { label } }
 struct WorkProject: Identifiable {
     let id, name, path: String, domain: String
     let actions: [TaskItem]
@@ -139,6 +140,34 @@ enum Metrics {
     static func completionCount(_ project: WorkProject, period: Period, anchor: Date) -> Int {
         let interval = bounds(period, anchor)
         return project.actions.filter { $0.completedAt.map { isWithin($0, interval) } == true }.count
+    }
+
+    static func projectCounts(_ dashboard: Dashboard) -> [CountPoint] {
+        Array(dashboard.workProjects.filter { $0.completedInPeriod > 0 }.sorted { $0.completedInPeriod > $1.completedInPeriod }.prefix(6)).map { CountPoint(label: $0.name, count: $0.completedInPeriod) }
+    }
+
+    static func domainCounts(_ dashboard: Dashboard) -> [CountPoint] {
+        let grouped = Dictionary(grouping: dashboard.completedWorkProjects, by: \.domain)
+        return grouped.map { CountPoint(label: $0.key, count: $0.value.reduce(0) { $0 + $1.completedInPeriod }) }.sorted { $0.count > $1.count }
+    }
+
+    static func statusCounts(_ dashboard: Dashboard) -> [CountPoint] {
+        let actions = dashboard.workProjects.flatMap(\.actions)
+        let overdue = actions.filter { !$0.completed && $0.dueAt.map { $0 < .now } == true }.count
+        let open = actions.filter { !$0.completed && !($0.dueAt.map { $0 < .now } == true) }.count
+        return [CountPoint(label: "已完成", count: actions.filter(\.completed).count), CountPoint(label: "进行中", count: open), CountPoint(label: "逾期", count: overdue)].filter { $0.count > 0 }
+    }
+
+    static func weekdayCounts(_ dashboard: Dashboard, period: Period, anchor: Date) -> [CountPoint] {
+        let interval = bounds(period, anchor)
+        let calendar = Calendar.current
+        let names = calendar.weekdaySymbols
+        var counts = Array(repeating: 0, count: 7)
+        for task in dashboard.workProjects.flatMap(\.actions) {
+            guard let date = task.completedAt, isWithin(date, interval) else { continue }
+            counts[calendar.component(.weekday, from: date) - 1] += 1
+        }
+        return counts.enumerated().map { CountPoint(label: String(names[$0.offset].prefix(1)), count: $0.element) }
     }
 }
 
@@ -465,35 +494,57 @@ struct DetailPanel: View {
     }
     @ViewBuilder func overview(compact: Bool) -> some View {
         if let dashboard {
-            let points = Metrics.frequency(dashboard, period: period, anchor: anchor)
-            let completed = points.reduce(0) { $0 + $1.count }
+            let trend = Metrics.frequency(dashboard, period: period, anchor: anchor)
+            let projects = Metrics.projectCounts(dashboard)
+            let domains = Metrics.domainCounts(dashboard)
+            let statuses = Metrics.statusCounts(dashboard)
+            let weekdays = Metrics.weekdayCounts(dashboard, period: period, anchor: anchor)
             VStack(alignment: .leading, spacing: 20) {
-                Text("整体趋势").font(.caption.weight(.semibold)).foregroundStyle(.secondary)
-                Text("本期完成统计").font(.system(size: 25, weight: .bold))
-                Text(overviewLabel).font(.caption).foregroundStyle(.secondary)
-                Text("按\(overviewGranularity)完成次数：\(completed) 次").font(.caption.weight(.medium)).foregroundStyle(.secondary)
-                Chart(points) { point in
-                    BarMark(x: .value("时间段", point.label), y: .value("完成次数", point.count))
-                        .foregroundStyle(Color(red: 0.16, green: 0.62, blue: 0.34))
-                        .cornerRadius(4)
-                        .annotation(position: .top) { if point.count > 0 { Text("\(point.count)").font(.caption2).foregroundStyle(.secondary) } }
+                VStack(alignment: .leading, spacing: 4) {
+                    Text("整体概览").font(.caption.weight(.semibold)).foregroundStyle(.secondary)
+                    Text("本期工作统计").font(.system(size: 25, weight: .bold))
+                    Text(overviewLabel).font(.caption).foregroundStyle(.secondary)
                 }
-                .chartXAxis { AxisMarks { AxisGridLine(stroke: StrokeStyle(lineWidth: 0.5)); AxisValueLabel().font(.caption2) } }
-                .chartYAxis { AxisMarks(position: .leading) { AxisGridLine(stroke: StrokeStyle(lineWidth: 0.5)); AxisValueLabel().font(.caption2) } }
-                .chartXAxisLabel(overviewXAxisTitle, position: .bottom, alignment: .center)
-                .chartYAxisLabel("完成次数", position: .leading, alignment: .center)
-                .chartPlotStyle { $0.padding(.top, 6).padding(.trailing, 4) }
-                .frame(height: compact ? 280 : 360)
-                Divider()
-                metric("完成动作", "\(dashboard.completedActions) 次")
-                metric("完成项目", "\(dashboard.completedProjects) 个")
-                metric("逾期动作", "\(dashboard.overdue) 项")
+                LazyVGrid(columns: [GridItem(.flexible()), GridItem(.flexible())], spacing: 10) {
+                    overviewMetric("完成动作", "\(dashboard.completedActions)", .green)
+                    overviewMetric("完成项目", "\(dashboard.completedProjects)", .purple)
+                    overviewMetric("逾期动作", "\(dashboard.overdue)", dashboard.overdue == 0 ? .secondary : .orange)
+                    overviewMetric("Inbox 待整理", "\(dashboard.inbox)", .secondary)
+                }
+                overviewCard("完成趋势 · 按\(overviewGranularity)") {
+                    Chart(trend) { point in
+                        LineMark(x: .value("时间段", point.date), y: .value("完成次数", point.count)).foregroundStyle(.purple).lineStyle(StrokeStyle(lineWidth: 2.5))
+                        PointMark(x: .value("时间段", point.date), y: .value("完成次数", point.count)).foregroundStyle(.purple).symbolSize(18)
+                    }
+                    .chartXAxis { AxisMarks(values: .automatic(desiredCount: compact ? 4 : 6)) { AxisGridLine(stroke: StrokeStyle(lineWidth: 0.5)); AxisValueLabel().font(.caption2) } }
+                    .chartYAxis { AxisMarks(position: .leading) { AxisGridLine(stroke: StrokeStyle(lineWidth: 0.5)); AxisValueLabel().font(.caption2) } }
+                    .frame(height: compact ? 150 : 180)
+                }
+                overviewCard("本期完成最多的项目") {
+                    if projects.isEmpty { emptyChart("本期暂无完成记录") } else {
+                        Chart(projects) { point in
+                            BarMark(x: .value("完成次数", point.count), y: .value("项目", point.label)).foregroundStyle(.purple).cornerRadius(3)
+                        }.chartXAxis { AxisMarks { AxisGridLine(stroke: StrokeStyle(lineWidth: 0.5)); AxisValueLabel().font(.caption2) } }.chartYAxis { AxisMarks { AxisValueLabel().font(.caption2) } }.frame(height: CGFloat(max(130, projects.count * 24)))
+                    }
+                }
+                HStack(alignment: .top, spacing: 12) {
+                    overviewCard("分类分布") { donutChart(domains, total: dashboard.completedActions, color: .purple) }
+                    overviewCard("当前状态") { donutChart(statuses, total: statuses.reduce(0) { $0 + $1.count }, color: .green) }
+                }
+                overviewCard("星期分布") {
+                    Chart(weekdays) { point in BarMark(x: .value("星期", point.label), y: .value("完成次数", point.count)).foregroundStyle(.green).cornerRadius(3) }
+                        .chartXAxis { AxisMarks { AxisValueLabel().font(.caption2) } }.chartYAxis { AxisMarks(position: .leading) { AxisValueLabel().font(.caption2) } }.frame(height: 130)
+                }
                 Text("选择左侧任一最底层工作项目，可查看它的单独完成频率与间隔。").font(.caption).foregroundStyle(.secondary)
             }
         } else {
             VStack(alignment: .leading, spacing: 14) { Text("整体趋势").font(.title2.bold()); ProgressView("正在准备统计数据") }
         }
     }
+    func overviewMetric(_ title: String, _ value: String, _ tint: Color) -> some View { VStack(alignment: .leading, spacing: 3) { Text(value).font(.title2.bold()).foregroundStyle(tint); Text(title).font(.caption).foregroundStyle(.secondary) }.frame(maxWidth: .infinity, alignment: .leading).padding(10).background(.white.opacity(0.42), in: RoundedRectangle(cornerRadius: 8)) }
+    @ViewBuilder func overviewCard<Content: View>(_ title: String, @ViewBuilder content: () -> Content) -> some View { VStack(alignment: .leading, spacing: 8) { Text(title).font(.caption.weight(.medium)); content() }.frame(maxWidth: .infinity, alignment: .leading).padding(12).background(.white.opacity(0.34), in: RoundedRectangle(cornerRadius: 10)) }
+    @ViewBuilder func donutChart(_ values: [CountPoint], total: Int, color: Color) -> some View { if values.isEmpty { emptyChart("暂无数据") } else { Chart(values) { value in SectorMark(angle: .value("数量", value.count), innerRadius: .ratio(0.58), angularInset: 2).foregroundStyle(by: .value("类别", value.label)) }.chartLegend(position: .bottom, spacing: 4).chartPlotStyle { $0.overlay { Text("\(total)").font(.headline.weight(.semibold)) } }.frame(height: 150) } }
+    func emptyChart(_ text: String) -> some View { Text(text).font(.caption).foregroundStyle(.secondary).frame(maxWidth: .infinity, minHeight: 100, alignment: .center) }
     func detail(_ p: WorkProject, compact: Bool) -> some View {
         let points = Metrics.frequency(p, period: observationPeriod, anchor: observationAnchor)
         let currentCount = points.reduce(0) { $0 + $1.count }
