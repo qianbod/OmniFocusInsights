@@ -115,6 +115,14 @@ enum Metrics {
     }
 
     static func frequency(_ project: WorkProject, period: Period, anchor: Date) -> [FrequencyPoint] {
+        frequency(project.actions, period: period, anchor: anchor)
+    }
+
+    static func frequency(_ dashboard: Dashboard, period: Period, anchor: Date) -> [FrequencyPoint] {
+        frequency(dashboard.workProjects.flatMap(\.actions), period: period, anchor: anchor)
+    }
+
+    private static func frequency(_ actions: [TaskItem], period: Period, anchor: Date) -> [FrequencyPoint] {
         let calendar = Calendar.current; let interval = bounds(period, anchor)
         let start: Date; let component: Calendar.Component
         switch period { case .week: start = interval.start; component = .day; case .month: start = interval.start; component = .weekOfYear; case .year: start = interval.start; component = .month }
@@ -124,7 +132,7 @@ enum Metrics {
             let next = calendar.date(byAdding: component, value: 1, to: date) ?? interval.end
             let formatter = DateFormatter(); formatter.locale = Locale(identifier: "zh_CN")
             formatter.dateFormat = period == .year ? "M月" : (period == .month ? "M/d" : "E")
-            return FrequencyPoint(date: date, label: formatter.string(from: date), count: project.actions.filter { $0.completedAt.map { $0 >= date && $0 < next } == true }.count)
+            return FrequencyPoint(date: date, label: formatter.string(from: date), count: actions.filter { $0.completedAt.map { $0 >= date && $0 < next } == true }.count)
         }
     }
 
@@ -373,7 +381,7 @@ struct ContentView: View {
                             storedDetailPaneWidthRatio = Double(detailPaneWidth / max(1, proxy.size.width))
                             dragStartWidth = nil
                         })
-                DetailPanel(project: model.selected, period: model.period, anchor: model.anchor)
+                DetailPanel(project: model.selected, dashboard: model.dashboard, period: model.period, anchor: model.anchor)
                     .frame(width: detailPaneWidth).frame(maxHeight: .infinity)
                     .background(Color(red: 0.92, green: 0.91, blue: 0.88))
             }
@@ -441,13 +449,13 @@ struct ContentView: View {
 struct Stat: View { let title: String; let value: Int; let tint: Color; var body: some View { VStack(alignment: .trailing, spacing: 2) { Text("\(value)").font(.system(size: 30, weight: .bold, design: .rounded)).foregroundStyle(tint); Text(title).font(.caption).foregroundStyle(.secondary) } } }
 
 struct DetailPanel: View {
-    let project: WorkProject?; let period: Period; let anchor: Date
+    let project: WorkProject?; let dashboard: Dashboard?; let period: Period; let anchor: Date
     @State private var observationPeriod: Period = .month
     @State private var observationAnchor = Date()
     var body: some View {
         GeometryReader { proxy in
             ScrollView {
-                Group { if let project { detail(project, compact: proxy.size.width < 500) } else { empty } }
+                Group { if let project { detail(project, compact: proxy.size.width < 500) } else { overview(compact: proxy.size.width < 500) } }
                     .frame(maxWidth: .infinity, alignment: .leading)
             }
         }
@@ -455,7 +463,37 @@ struct DetailPanel: View {
             .onAppear { resetObservation() }
             .onChange(of: project?.id) { _, _ in resetObservation() }
     }
-    var empty: some View { VStack(alignment: .leading, spacing: 14) { Text("项目频率").font(.title2.bold()); Spacer(); Image(systemName: "chart.bar.xaxis").font(.system(size: 38)).foregroundStyle(.secondary); Text("从左侧选择一个最底层工作项目").font(.headline); Text("这里会显示该项目在本期各时间段的实际完成次数，以及完成间隔和最长中断。").font(.callout).foregroundStyle(.secondary); Spacer() } }
+    @ViewBuilder func overview(compact: Bool) -> some View {
+        if let dashboard {
+            let points = Metrics.frequency(dashboard, period: period, anchor: anchor)
+            let completed = points.reduce(0) { $0 + $1.count }
+            VStack(alignment: .leading, spacing: 20) {
+                Text("整体趋势").font(.caption.weight(.semibold)).foregroundStyle(.secondary)
+                Text("本期完成统计").font(.system(size: 25, weight: .bold))
+                Text(overviewLabel).font(.caption).foregroundStyle(.secondary)
+                Text("按\(overviewGranularity)完成次数：\(completed) 次").font(.caption.weight(.medium)).foregroundStyle(.secondary)
+                Chart(points) { point in
+                    BarMark(x: .value("时间段", point.label), y: .value("完成次数", point.count))
+                        .foregroundStyle(Color(red: 0.16, green: 0.62, blue: 0.34))
+                        .cornerRadius(4)
+                        .annotation(position: .top) { if point.count > 0 { Text("\(point.count)").font(.caption2).foregroundStyle(.secondary) } }
+                }
+                .chartXAxis { AxisMarks { AxisGridLine(stroke: StrokeStyle(lineWidth: 0.5)); AxisValueLabel().font(.caption2) } }
+                .chartYAxis { AxisMarks(position: .leading) { AxisGridLine(stroke: StrokeStyle(lineWidth: 0.5)); AxisValueLabel().font(.caption2) } }
+                .chartXAxisLabel(overviewXAxisTitle, position: .bottom, alignment: .center)
+                .chartYAxisLabel("完成次数", position: .leading, alignment: .center)
+                .chartPlotStyle { $0.padding(.top, 6).padding(.trailing, 4) }
+                .frame(height: compact ? 280 : 360)
+                Divider()
+                metric("完成动作", "\(dashboard.completedActions) 次")
+                metric("完成项目", "\(dashboard.completedProjects) 个")
+                metric("逾期动作", "\(dashboard.overdue) 项")
+                Text("选择左侧任一最底层工作项目，可查看它的单独完成频率与间隔。").font(.caption).foregroundStyle(.secondary)
+            }
+        } else {
+            VStack(alignment: .leading, spacing: 14) { Text("整体趋势").font(.title2.bold()); ProgressView("正在准备统计数据") }
+        }
+    }
     func detail(_ p: WorkProject, compact: Bool) -> some View {
         let points = Metrics.frequency(p, period: observationPeriod, anchor: observationAnchor)
         let currentCount = points.reduce(0) { $0 + $1.count }
@@ -535,4 +573,11 @@ struct DetailPanel: View {
     }
     var observationGranularity: String { observationPeriod == .week ? "每天" : (observationPeriod == .month ? "每周" : "每月") }
     var observationXAxisTitle: String { observationPeriod == .week ? "日期" : (observationPeriod == .month ? "周起始日" : "月份") }
+    var overviewLabel: String {
+        let formatter = DateFormatter(); formatter.locale = Locale(identifier: "zh_CN")
+        formatter.dateFormat = period == .year ? "yyyy年" : (period == .month ? "yyyy年M月" : "yyyy年M月d日")
+        return formatter.string(from: anchor)
+    }
+    var overviewGranularity: String { period == .week ? "每天" : (period == .month ? "每周" : "每月") }
+    var overviewXAxisTitle: String { period == .week ? "日期" : (period == .month ? "周起始日" : "月份") }
 }

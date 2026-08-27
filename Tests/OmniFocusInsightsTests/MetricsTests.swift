@@ -66,4 +66,19 @@ final class MetricsTests: XCTestCase {
         XCTAssertEqual(Metrics.completionCount(work, period: .month, anchor: anchor), 1)
         XCTAssertEqual(Metrics.completionCount(work, period: .month, anchor: lastMonth), 1)
     }
+
+    func testDashboardFrequencyAggregatesAllCompletedActions() {
+        let calendar = Calendar.current
+        let anchor = Date(timeIntervalSince1970: 1_730_000_000)
+        let month = calendar.dateInterval(of: .month, for: anchor)!
+        let project = ProjectItem(id: "p", name: "项目", folderID: "", completed: false, dropped: false, onHold: false, completedAt: nil, dueAt: nil)
+        let firstWeek = TaskItem(id: "first", projectID: "p", projectName: "写作", parentID: "", completed: true, dropped: false, repeating: false, hasChildren: false, completedAt: month.start, dueAt: nil, createdAt: nil)
+        let secondWeek = TaskItem(id: "second", projectID: "p", projectName: "阅读", parentID: "", completed: true, dropped: false, repeating: false, hasChildren: false, completedAt: calendar.date(byAdding: .day, value: 8, to: month.start), dueAt: nil, createdAt: nil)
+        let dashboard = Metrics.make(Snapshot(tasks: [firstWeek, secondWeek], projects: [project], folders: [], inboxCount: 0), period: .month, now: anchor)
+
+        let points = Metrics.frequency(dashboard, period: .month, anchor: anchor)
+
+        XCTAssertEqual(points.reduce(0) { $0 + $1.count }, 2)
+        XCTAssertEqual(points.filter { $0.count > 0 }.count, 2)
+    }
 }
