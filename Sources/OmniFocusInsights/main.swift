@@ -256,7 +256,8 @@ enum OmniFocusReader {
               set end of out to "T" & tab & id of t & tab & my cleanText(name of t) & tab & pid & tab & parentID & tab & completed of t & tab & dropped of t & tab & rep & tab & hasKids & tab & my stamp(completion date of t) & tab & my stamp(due date of t) & tab & my stamp(creation date of t)
             end if
           end repeat
-          set inboxTotal to count of inbox tasks of d
+          -- 只统计真正需要处理的 Inbox：未完成且未丢弃；完成／丢弃记录不应占用待整理数量。
+          set inboxTotal to count of (inbox tasks of d whose completed is false and dropped is false)
           set AppleScript's text item delimiters to return
           return (out as text) & return & "I" & tab & inboxTotal
         end tell
