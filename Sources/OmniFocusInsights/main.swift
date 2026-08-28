@@ -546,7 +546,36 @@ struct DetailPanel: View {
     }
     func overviewMetric(_ title: String, _ value: String, _ tint: Color) -> some View { VStack(alignment: .leading, spacing: 3) { Text(value).font(.title2.bold()).foregroundStyle(tint); Text(title).font(.caption).foregroundStyle(.secondary) }.frame(maxWidth: .infinity, alignment: .leading).padding(10).background(.white.opacity(0.42), in: RoundedRectangle(cornerRadius: 8)) }
     @ViewBuilder func overviewCard<Content: View>(_ title: String, @ViewBuilder content: () -> Content) -> some View { VStack(alignment: .leading, spacing: 8) { Text(title).font(.caption.weight(.medium)); content() }.frame(maxWidth: .infinity, alignment: .leading).padding(12).background(.white.opacity(0.34), in: RoundedRectangle(cornerRadius: 10)) }
-    @ViewBuilder func donutChart(_ values: [CountPoint], total: Int, color: Color) -> some View { if values.isEmpty { emptyChart("暂无数据") } else { Chart(values) { value in SectorMark(angle: .value("数量", value.count), innerRadius: .ratio(0.58), angularInset: 2).foregroundStyle(by: .value("类别", value.label)) }.chartLegend(position: .bottom, spacing: 4).chartPlotStyle { $0.overlay { Text("\(total)").font(.headline.weight(.semibold)) } }.frame(height: 150) } }
+    @ViewBuilder func donutChart(_ values: [CountPoint], total: Int, color: Color) -> some View {
+        if values.isEmpty {
+            emptyChart("暂无数据")
+        } else {
+            HStack(alignment: .center, spacing: 10) {
+                Chart(values) { value in
+                    SectorMark(angle: .value("数量", value.count), innerRadius: .ratio(0.58), angularInset: 2)
+                        .foregroundStyle(by: .value("类别", value.label))
+                }
+                .chartLegend(.hidden)
+                .chartPlotStyle { $0.overlay { Text("\(total)").font(.headline.weight(.semibold)) } }
+                .frame(width: 150, height: 150)
+                VStack(alignment: .leading, spacing: 7) {
+                    ForEach(values) { value in
+                        HStack(spacing: 6) {
+                            Circle().fill(donutColor(for: value.label)).frame(width: 8, height: 8)
+                            Text(value.label).font(.caption).foregroundStyle(.secondary).lineLimit(1)
+                            Spacer(minLength: 2)
+                            Text("\(value.count)").font(.caption.weight(.semibold)).monospacedDigit()
+                        }
+                    }
+                }
+                .frame(maxWidth: .infinity, alignment: .leading)
+            }
+            .frame(maxWidth: .infinity, minHeight: 150)
+        }
+    }
+    func donutColor(for label: String) -> Color {
+        switch label { case "已完成": return .blue; case "进行中": return .green; case "逾期": return .orange; default: return .purple }
+    }
     func emptyChart(_ text: String) -> some View { Text(text).font(.caption).foregroundStyle(.secondary).frame(maxWidth: .infinity, minHeight: 100, alignment: .center) }
     func detail(_ p: WorkProject, compact: Bool) -> some View {
         let points = Metrics.frequency(p, period: observationPeriod, anchor: observationAnchor)
