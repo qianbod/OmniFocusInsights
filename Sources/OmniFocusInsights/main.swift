@@ -380,11 +380,11 @@ enum OmniFocusReader {
     }
 }
 
-@main struct InsightsApp: App { @StateObject private var model = Model(); var body: some Scene { WindowGroup { ContentView().environmentObject(model).task { model.start() }.onOpenURL { _ in model.refresh() } }.windowStyle(.hiddenTitleBar).commands { CommandGroup(after: .toolbar) { Button("快速同步 OmniFocus") { model.refresh() }.keyboardShortcut("r"); Button("完整重新索引 OmniFocus") { model.refresh(fullHistory: true) }.keyboardShortcut("r", modifiers: [.command, .option]) } } } }
+@main struct InsightsApp: App { @StateObject private var model = Model(); var body: some Scene { WindowGroup { ContentView().environmentObject(model).task { model.start() }.onOpenURL { _ in model.refresh() } }.defaultSize(width: 1333, height: 703).windowStyle(.hiddenTitleBar).commands { CommandGroup(after: .toolbar) { Button("快速同步 OmniFocus") { model.refresh() }.keyboardShortcut("r"); Button("完整重新索引 OmniFocus") { model.refresh(fullHistory: true) }.keyboardShortcut("r", modifiers: [.command, .option]) } } } }
 
 struct ContentView: View {
     @EnvironmentObject var model: Model
-    @AppStorage("detailPaneWidthRatio") private var storedDetailPaneWidthRatio = 0.5
+    @AppStorage("detailPaneWidthRatio") private var storedDetailPaneWidthRatio = 0.5156
     @State private var detailPaneWidth: CGFloat = 520
     @State private var dragStartWidth: CGFloat?
     var body: some View {
@@ -444,7 +444,7 @@ struct ContentView: View {
         }.padding(.horizontal, 26).padding(.vertical, 20)
         }
     }
-    var titleBlock: some View { VStack(alignment: .leading, spacing: 3) { Text("项目复盘").font(.system(size: 28, weight: .bold, design: .serif)); Text(model.label).font(.caption).foregroundStyle(.secondary) } }
+    var titleBlock: some View { VStack(alignment: .leading, spacing: 3) { Text("项目复盘").font(.system(size: 28, weight: .bold)); Text(model.label).font(.caption).foregroundStyle(.secondary) } }
     var periodPicker: some View { Picker("复盘周期", selection: $model.period) { ForEach(Period.allCases) { Text($0.rawValue).tag($0) } }.labelsHidden().pickerStyle(.segmented).onChange(of: model.period) { _, _ in model.rebuild() } }
     var previousPeriodButton: some View { Button { model.shift(-1) } label: { Image(systemName: "chevron.left") }.help("上一个复盘周期") }
     var nextPeriodButton: some View { Button { model.shift(1) } label: { Image(systemName: "chevron.right") }.help("下一个复盘周期") }
@@ -471,7 +471,7 @@ struct ContentView: View {
         else { Spacer(); ProgressView(model.loading ? "首次正在读取 OmniFocus…" : "准备统计数据"); Spacer() }
         if let error = model.error { HStack(spacing: 10) { Label(error, systemImage: "exclamationmark.triangle").foregroundStyle(.orange); if let recovery = model.recovery { Text(recovery).font(.caption).foregroundStyle(.secondary) }; Spacer(); Button("重试") { model.retry() } }.padding(.horizontal, 26).padding(.bottom, 16) }
     }
-    func conclusion(_ d: Dashboard) -> some View { HStack(alignment: .firstTextBaseline, spacing: 30) { VStack(alignment: .leading, spacing: 8) { Text("这个周期，你完成了 \(d.completedProjects) 个工作项目").font(.system(size: 25, weight: .semibold, design: .serif)); Text("共完成 \(d.completedActions) 个动作；每一项都可在右侧查看真实的项目频率。") .foregroundStyle(.secondary) }.frame(maxWidth: .infinity, alignment: .leading); Stat(title: "完成项目", value: d.completedProjects, tint: .green); Stat(title: "逾期动作", value: d.overdue, tint: d.overdue == 0 ? .secondary : .orange) }.padding(.bottom, 4) }
+    func conclusion(_ d: Dashboard) -> some View { HStack(alignment: .firstTextBaseline, spacing: 30) { VStack(alignment: .leading, spacing: 8) { Text("这个周期，你完成了 \(d.completedProjects) 个工作项目").font(.system(size: 25, weight: .semibold)); Text("共完成 \(d.completedActions) 个动作；每一项都可在右侧查看真实的项目频率。") .foregroundStyle(.secondary) }.frame(maxWidth: .infinity, alignment: .leading); Stat(title: "完成项目", value: d.completedProjects, tint: .green); Stat(title: "逾期动作", value: d.overdue, tint: d.overdue == 0 ? .secondary : .orange) }.padding(.bottom, 4) }
     func completedList(_ d: Dashboard) -> some View { VStack(alignment: .leading, spacing: 10) { Text("本期完成的工作项目").font(.headline); Text("按本期完成动作数排序；上层分类保留在路径中。") .font(.caption).foregroundStyle(.secondary); VStack(spacing: 0) { ForEach(d.completedWorkProjects) { workRow($0) } }.background(.white.opacity(0.46)) } }
     func riskList(_ d: Dashboard) -> some View { VStack(alignment: .leading, spacing: 10) { Text("需要处理").font(.headline); if d.overdueProjects.isEmpty { Text("这个周期没有未完成的逾期动作。") .font(.callout).foregroundStyle(.secondary).padding(.vertical, 10) } else { VStack(spacing: 0) { ForEach(d.overdueProjects) { workRow($0) } }.background(.white.opacity(0.46)) } } }
     func workRow(_ work: WorkProject) -> some View { Button { model.selected = work } label: { HStack(spacing: 14) { Circle().fill(work.overdueCount > 0 ? .orange : .green).frame(width: 7, height: 7); VStack(alignment: .leading, spacing: 4) { Text(work.name).fontWeight(.medium); Text(work.path).font(.caption).foregroundStyle(.secondary).lineLimit(1) }; Spacer(); VStack(alignment: .trailing, spacing: 4) { Text("完成 \(work.completedInPeriod)").font(.subheadline.weight(.semibold)); Text(statusText(for: work)).font(.caption).foregroundStyle(work.overdueCount > 0 ? .orange : .secondary) }; Image(systemName: "chevron.right").font(.caption).foregroundStyle(.tertiary) }.padding(.horizontal, 14).padding(.vertical, 12); Divider().padding(.leading, 14) }.buttonStyle(.plain) }
