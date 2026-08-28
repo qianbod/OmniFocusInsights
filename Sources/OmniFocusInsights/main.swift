@@ -413,7 +413,7 @@ struct ContentView: View {
                             storedDetailPaneWidthRatio = Double(detailPaneWidth / max(1, proxy.size.width))
                             dragStartWidth = nil
                         })
-                DetailPanel(project: model.selected, dashboard: model.dashboard, period: model.period, anchor: model.anchor)
+                DetailPanel(project: model.selected, dashboard: model.dashboard, period: model.period, anchor: model.anchor) { model.selected = nil }
                     .frame(width: detailPaneWidth).frame(maxHeight: .infinity)
                     .background(Color(red: 0.92, green: 0.91, blue: 0.88))
             }
@@ -482,6 +482,7 @@ struct Stat: View { let title: String; let value: Int; let tint: Color; var body
 
 struct DetailPanel: View {
     let project: WorkProject?; let dashboard: Dashboard?; let period: Period; let anchor: Date
+    let clearSelection: () -> Void
     @State private var observationPeriod: Period = .month
     @State private var observationAnchor = Date()
     var body: some View {
@@ -589,6 +590,7 @@ struct DetailPanel: View {
             if compact {
                 VStack(alignment: .leading, spacing: 8) {
                     Text(p.name).font(.system(size: 25, weight: .bold)).lineLimit(2)
+                    Button("返回整体概览", action: clearSelection).buttonStyle(.borderless).foregroundStyle(.secondary)
                     Button("在 OmniFocus 中打开") {
                         if let url = URL(string: "omnifocus:///task/\(p.id)") { NSWorkspace.shared.open(url) }
                     }.buttonStyle(.bordered)
@@ -597,6 +599,7 @@ struct DetailPanel: View {
                 HStack(alignment: .firstTextBaseline, spacing: 12) {
                     Text(p.name).font(.system(size: 25, weight: .bold)).lineLimit(2)
                     Spacer()
+                    Button("返回整体概览", action: clearSelection).buttonStyle(.borderless).foregroundStyle(.secondary)
                     Button("在 OmniFocus 中打开") {
                         if let url = URL(string: "omnifocus:///task/\(p.id)") { NSWorkspace.shared.open(url) }
                     }.buttonStyle(.bordered)
