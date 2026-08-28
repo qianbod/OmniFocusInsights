@@ -151,11 +151,13 @@ enum Metrics {
         return grouped.map { CountPoint(label: $0.key, count: $0.value.reduce(0) { $0 + $1.completedInPeriod }) }.sorted { $0.count > $1.count }
     }
 
-    static func statusCounts(_ dashboard: Dashboard) -> [CountPoint] {
+    static func statusCounts(_ dashboard: Dashboard, period: Period, anchor: Date) -> [CountPoint] {
         let actions = dashboard.workProjects.flatMap(\.actions)
+        let interval = bounds(period, anchor)
         let overdue = actions.filter { !$0.completed && $0.dueAt.map { $0 < .now } == true }.count
         let open = actions.filter { !$0.completed && !($0.dueAt.map { $0 < .now } == true) }.count
-        return [CountPoint(label: "已完成", count: actions.filter(\.completed).count), CountPoint(label: "进行中", count: open), CountPoint(label: "逾期", count: overdue)].filter { $0.count > 0 }
+        let completed = actions.filter { $0.completedAt.map { isWithin($0, interval) } == true }.count
+        return [CountPoint(label: "已完成", count: completed), CountPoint(label: "进行中", count: open), CountPoint(label: "逾期", count: overdue)].filter { $0.count > 0 }
     }
 
     static func weekdayCounts(_ dashboard: Dashboard, period: Period, anchor: Date) -> [CountPoint] {
@@ -498,7 +500,7 @@ struct DetailPanel: View {
             let trend = Metrics.frequency(dashboard, period: period, anchor: anchor)
             let projects = Metrics.projectCounts(dashboard)
             let domains = Metrics.domainCounts(dashboard)
-            let statuses = Metrics.statusCounts(dashboard)
+            let statuses = Metrics.statusCounts(dashboard, period: period, anchor: anchor)
             let weekdays = Metrics.weekdayCounts(dashboard, period: period, anchor: anchor)
             VStack(alignment: .leading, spacing: 20) {
                 VStack(alignment: .leading, spacing: 4) {

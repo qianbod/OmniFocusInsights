@@ -81,4 +81,18 @@ final class MetricsTests: XCTestCase {
         XCTAssertEqual(points.reduce(0) { $0 + $1.count }, 2)
         XCTAssertEqual(points.filter { $0.count > 0 }.count, 2)
     }
+
+    func testStatusCountsExcludeHistoricalCompletedActions() {
+        let calendar = Calendar.current
+        let anchor = Date(timeIntervalSince1970: 1_730_000_000)
+        let month = calendar.dateInterval(of: .month, for: anchor)!
+        let project = ProjectItem(id: "p", name: "项目", folderID: "", completed: false, dropped: false, onHold: false, completedAt: nil, dueAt: nil)
+        let old = TaskItem(id: "old", projectID: "p", projectName: "阅读", parentID: "", completed: true, dropped: false, repeating: false, hasChildren: false, completedAt: calendar.date(byAdding: .month, value: -1, to: month.start), dueAt: nil, createdAt: nil)
+        let current = TaskItem(id: "current", projectID: "p", projectName: "阅读", parentID: "", completed: true, dropped: false, repeating: false, hasChildren: false, completedAt: month.start, dueAt: nil, createdAt: nil)
+        let dashboard = Metrics.make(Snapshot(tasks: [old, current], projects: [project], folders: [], inboxCount: 0), period: .month, now: anchor)
+
+        let completed = Metrics.statusCounts(dashboard, period: .month, anchor: anchor).first(where: { $0.label == "已完成" })?.count
+
+        XCTAssertEqual(completed, 1)
+    }
 }
